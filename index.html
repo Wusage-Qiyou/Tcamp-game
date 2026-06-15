@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tcamp 鹅追击 - 跑酷游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #87CEEB 0%, #98FB98 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+        #gameContainer {
+            position: relative;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        #gameCanvas {
+            display: block;
+        }
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            font-size: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            font-weight: bold;
+        }
+        #gameOverScreen, #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+        #gameOverScreen h1, #startScreen h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.8);
+        }
+        #gameOverScreen p, #startScreen p {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        #scoreDisplay, #highScoreDisplay {
+            font-size: 32px;
+            color: #FFD700;
+        }
+        button {
+            padding: 15px 40px;
+            font-size: 20px;
+            background: linear-gradient(45deg, #FF6B6B, #FFE66D);
+            border: none;
+            border-radius: 25px;
+            color: white;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+        button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 5px 20px rgba(255,107,107,0.5);
+        }
+        #instructions {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            color: white;
+            font-size: 14px;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        }
+        #achievements {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: white;
+            font-size: 16px;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        }
+        .achievement-badge {
+            display: inline-block;
+            padding: 5px 10px;
+            margin: 2px;
+            background: rgba(255,215,0,0.3);
+            border-radius: 5px;
+            border: 1px solid rgba(255,215,0,0.5);
+        }
+        #distanceIndicator {
+            position: absolute;
+            bottom: 50px;
+            right: 10px;
+            color: white;
+            font-size: 16px;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="500"></canvas>
+        
+        <!-- UI界面 -->
+        <div id="ui">
+            <div>分数: <span id="score">0</span></div>
+            <div>距离: <span id="distance">0</span>m</div>
+            <div>速度: <span id="speed">5.0</span></div>
+        </div>
+        
+        <!-- 成就系统 -->
+        <div id="achievements">
+            <div id="badge1" class="achievement-badge" style="display:none">🏃 初跑者</div>
+            <div id="badge2" class="achievement-badge" style="display:none">🐦 鹅口脱险</div>
+            <div id="badge3" class="achievement-badge" style="display:none">⭐ 百夫长</div>
+            <div id="badge4" class="achievement-badge" style="display:none">🏆 长跑冠军</div>
+            <div id="badge5" class="achievement-badge" style="display:none">🦢 鹅见愁</div>
+        </div>
+        
+        <!-- 距离指示器 -->
+        <div id="distanceIndicator">
+            <div>距鹅: <span id="gooseDistance">--</span></div>
+        </div>
+        
+        <!-- 操作说明 -->
+        <div id="instructions">
+            ↑ 或 空格: 跳跃 | ↓: 滑行
+        </div>
+        
+        <!-- 开始界面 -->
+        <div id="startScreen">
+            <h1>🦢 Tcamp 鹅追击 🦢</h1>
+            <p>一只愤怒的大鹅正在追击你！</p>
+            <p>快逃跑吧！</p>
+            <p>最高分: <span id="highScoreDisplay">0</span></p>
+            
+            <!-- 游戏配置 -->
+            <div style="margin: 20px 0; text-align: center;">
+                <p style="margin-bottom: 10px;">⚙️ 游戏配置</p>
+                <div style="margin: 10px 0;">
+                    <label for="minInterval">最小障碍间隔:</label>
+                    <input type="range" id="minInterval" min="500" max="3000" value="800" 
+                           style="width: 150px; margin: 0 10px;">
+                    <span id="minIntervalValue">800ms</span>
+                </div>
+                <p style="font-size: 12px; color: #ccc;">障碍物生成完全随机，不可预测！</p>
+            </div>
+            
+            <button onclick="startGame()">开始游戏</button>
+        </div>
+        
+        <!-- 游戏结束界面 -->
+        <div id="gameOverScreen" style="display:none">
+            <h1>💀 被鹅追上了！</h1>
+            <p>最终得分: <span id="scoreDisplay">0</span></p>
+            <p>逃跑距离: <span id="finalDistance">0</span>m</p>
+            <p id="newRecordText" style="display:none">🎉 新纪录！</p>
+            <button onclick="restartGame()">再来一局</button>
+        </div>
+    </div>
+    
+    <script>
+        // 游戏常量
+        const CANVAS_WIDTH = 800;
+        const CANVAS_HEIGHT = 500;
+        const GROUND_HEIGHT = 80;
+        const GRAVITY = 0.8;
+        const JUMP_FORCE = -16;
+        const SLIDE_DURATION = 40;
+        const PLAYER_FIXED_X = 150;
+        const TARGET_FPS = 60;
+        const FRAME_TIME = 1000 / TARGET_FPS;
+        
+        // 鹅的速度设置 - 确保玩家有机会长期存活
+        const GOOSE_BASE_SPEED = 2.2;
+        const GOOSE_MAX_SPEED = 4.0;
+        const GOOSE_START_DELAY = 5000; // 5秒延迟（毫秒）
+        
+        // 障碍物设置
+        const BASE_OBSTACLE_INTERVAL = 2000;
+        
+        // 游戏状态
+        let canvas, ctx;
+        let gameRunning = false;
+        let score = 0; // 浮点数，显示时取整
+        let distance = 0;
+        let gameSpeed = 5;
+        let maxSpeed = 10;
+        let level = 1;
+        let lastObstacleTime = 0;
+        let MIN_OBSTACLE_INTERVAL = 800; // 最小障碍间隔（毫秒，可配置）
+        let isNewRecord = false;
+        let lastFrameTime = 0;
+        let survivalTime = 0;
+        let gameTime = 0;
+        let perfectPassCount = 0; // 完美通过次数
+        
+        // 玩家属性 - 固定位置，只能跳跃和滑行
+        let player = {
+            x: PLAYER_FIXED_X,
+            y: CANVAS_HEIGHT - GROUND_HEIGHT - 60,
+            width: 40,
+            height: 60,
+            velocityY: 0,
+            isJumping: false,
+            isSliding: false,
+            slideTimer: 0,
+            slideCooldown: 0, // 滑行冷却时间（毫秒）
+            animationFrame: 0,
+            slideProgress: 0,
+            normalY: CANVAS_HEIGHT - GROUND_HEIGHT - 60,
+            currentHeight: 60 // 实际碰撞箱高度
+        };
+        
+        // 追击鹅 - 有避障能力
+        let goose = {
+            x: -150,
+            y: CANVAS_HEIGHT - GROUND_HEIGHT - 50,
+            width: 70,
+            height: 60,
+            baseSpeed: GOOSE_BASE_SPEED,
+            speed: GOOSE_BASE_SPEED,
+            maxSpeed: GOOSE_MAX_SPEED,
+            animationFrame: 0,
+            angerLevel: 0,
+            attackCooldown: 0,
+            isAttacking: false,
+            startDelay: GOOSE_START_DELAY,
+            isJumping: false,
+            jumpVelocityY: 0,
+            jumpY: CANVAS_HEIGHT - GROUND_HEIGHT - 50, // 初始跳跃Y位置
+            isPreparingAttack: false,
+            attackWarningTime: 0, // 攻击预警倒计时（毫秒）
+            lastAttackWarningStart: 0, // 上次攻击预警开始时间
+            attackType: "high", // 攻击类型: "high" 或 "low"
+            attackWarningPlayerY: 0, // 预警时玩家的Y坐标
+            attackWarningPlayerHeight: 0 // 预警时玩家的身高
+        };
+        
+        // 障碍物数组
+        let obstacles = [];
+        
+        // 背景元素
+        let clouds = [];
+        let trees = [];
+        let groundOffset = 0;
+        
+        // 粒子效果
+        let particles = [];
+        
+        // 成就系统
+        let achievements = {
+            badge1: false,
+            badge2: false,
+            badge3: false,
+            badge4: false,
+            badge5: false
+        };
+        
+        // 初始化
+        function init() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            initBackground();
+            loadHighScore();
+            
+            document.addEventListener('keydown', handleKeyDown);
+            document.addEventListener('keyup', handleKeyUp);
+            
+            // 配置界面事件监听
+            let minIntervalSlider = document.getElementById('minInterval');
+            let minIntervalValue = document.getElementById('minIntervalValue');
+            
+            minIntervalSlider.addEventListener('input', function() {
+                MIN_OBSTACLE_INTERVAL = parseInt(this.value);
+                minIntervalValue.textContent = MIN_OBSTACLE_INTERVAL + 'ms';
+            });
+            
+            lastFrameTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // 初始化背景
+        function initBackground() {
+            for (let i = 0; i < 5; i++) {
+                clouds.push({
+                    x: Math.random() * CANVAS_WIDTH,
+                    y: 50 + Math.random() * 80,
+                    size: 30 + Math.random() * 20,
+                    speed: 0.3 + Math.random() * 0.3
+                });
+            }
+            
+            for (let i = 0; i < 8; i++) {
+                trees.push({
+                    x: 150 + i * 120,
+                    y: CANVAS_HEIGHT - GROUND_HEIGHT - 80 - Math.random() * 40,
+                    size: 60 + Math.random() * 40,
+                    baseX: 150 + i * 120
+                });
+            }
+        }
+        
+        // 键盘按下
+        function handleKeyDown(e) {
+            if (!gameRunning) return;
+            
+            keysPressed[e.code] = true;
+            
+            switch(e.code) {
+                case 'ArrowUp':
+                case 'Space':
+                    e.preventDefault();
+                    if (!player.isJumping && !player.isSliding) {
+                        player.velocityY = JUMP_FORCE;
+                        player.isJumping = true;
+                        createJumpParticles();
+                        markObstacleActioned('jump');
+                    }
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    if (!player.isJumping && !player.isSliding) {
+                        startSlide();
+                        markObstacleActioned('slide');
+                    }
+                    break;
+            }
+        }
+        
+        // 标记前方障碍物为已操作（记录动作类型）
+        let lastPlayerAction = null; // "jump" 或 "slide"
+        function markObstacleActioned(action) {
+            lastPlayerAction = action;
+            for (let obs of obstacles) {
+                if (obs.x > player.x && obs.x < player.x + 300) {
+                    obs.playerActioned = action;
+                }
+            }
+        }
+        
+        // 按键状态
+        let keysPressed = {};
+        
+        // 键盘抬起
+        function handleKeyUp(e) {
+            keysPressed[e.code] = false;
+        }
+        
+        // 开始滑行 - 平滑过渡，保持脚底位置
+        function startSlide() {
+            // 检查冷却
+            if (player.slideCooldown > 0) return;
+            player.isSliding = true;
+            player.slideTimer = SLIDE_DURATION;
+            player.currentHeight = player.height * 0.6;
+            player.slideProgress = 0;
+        }
+        
+        // 结束滑行 - 进入冷却
+        function endSlide() {
+            player.isSliding = false;
+            player.slideProgress = 0;
+            player.slideCooldown = 300; // 0.3秒冷却
+        }
+        
+        // 创建跳跃粒子
+        function createJumpParticles() {
+            for (let i = 0; i < 5; i++) {
+                particles.push({
+                    x: player.x + player.width / 2,
+                    y: player.y + player.height,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: Math.random() * 2 - 5,
+                    life: 10,
+                    color: '#8B4513'
+                });
+            }
+        }
+        
+        // 创建碰撞粒子
+        function createHitParticles(x, y, color) {
+            for (let i = 0; i < 15; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    life: 15,
+                    color: color
+                });
+            }
+        }
+        
+        // 开始游戏
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            document.getElementById('gameOverScreen').style.display = 'none';
+            
+            score = 0;
+            distance = 0;
+            gameSpeed = 5;
+            level = 1;
+            lastObstacleTime = 0;
+            lastObstacleType = '';
+            isNewRecord = false;
+            survivalTime = 0;
+            gameTime = 0;
+            perfectPassCount = 0;
+            lastFrameTime = performance.now();
+            
+            player = {
+                x: PLAYER_FIXED_X,
+                y: CANVAS_HEIGHT - GROUND_HEIGHT - 60,
+                width: 40,
+                height: 60,
+                velocityY: 0,
+                isJumping: false,
+                isSliding: false,
+                slideTimer: 0,
+                animationFrame: 0,
+                slideProgress: 0,
+                normalY: CANVAS_HEIGHT - GROUND_HEIGHT - 60,
+                currentHeight: 60
+            };
+            
+            goose = {
+                x: -150,
+                y: CANVAS_HEIGHT - GROUND_HEIGHT - 50,
+                width: 70,
+                height: 60,
+                baseSpeed: GOOSE_BASE_SPEED,
+                speed: GOOSE_BASE_SPEED,
+                maxSpeed: GOOSE_MAX_SPEED,
+                animationFrame: 0,
+                angerLevel: 0,
+                attackCooldown: 0,
+                isAttacking: false,
+                startDelay: GOOSE_START_DELAY,
+                isJumping: false,
+                jumpVelocityY: 0,
+                jumpY: CANVAS_HEIGHT - GROUND_HEIGHT - 50,
+                isPreparingAttack: false,
+                attackWarningTime: 0,
+                lastAttackWarningStart: 0,
+                attackType: "high",
+                attackWarningPlayerY: 0,
+                attackWarningPlayerHeight: 0
+            };
+            
+            obstacles = [];
+            particles = [];
+            groundOffset = 0;
+            
+            trees.forEach((t, i) => {
+                t.x = t.baseX;
+            });
+            
+            document.getElementById('badge1').style.display = 'none';
+            document.getElementById('badge2').style.display = 'none';
+            document.getElementById('badge3').style.display = 'none';
+            document.getElementById('badge4').style.display = 'none';
+            document.getElementById('badge5').style.display = 'none';
+            achievements = { badge1: false, badge2: false, badge3: false, badge4: false, badge5: false };
+            
+            gameRunning = true;
+        }
+        
+        // 重新开始
+        function restartGame() {
+            startGame();
+        }
+        
+        // 游戏结束
+        function gameOver() {
+            gameRunning = false;
+            
+            let highScore = parseInt(getHighScore() || '0');
+            if (score > highScore) {
+                saveHighScore(Math.floor(score));
+                highScore = Math.floor(score);
+                isNewRecord = true;
+            } else {
+                isNewRecord = false;
+            }
+            
+            document.getElementById('highScoreDisplay').textContent = highScore;
+            document.getElementById('scoreDisplay').textContent = Math.floor(score);
+            document.getElementById('finalDistance').textContent = Math.floor(distance);
+            document.getElementById('newRecordText').style.display = isNewRecord ? 'block' : 'none';
+            
+            document.getElementById('gameOverScreen').style.display = 'flex';
+        }
+        
+        // 安全保存最高分
+        function saveHighScore(value) {
+            try {
+                localStorage.setItem('tcampGooseHighScore', value.toString());
+            } catch(e) {
+                // 忽略本地存储错误
+            }
+        }
+        
+        // 安全读取最高分
+        function getHighScore() {
+            try {
+                return localStorage.getItem('tcampGooseHighScore');
+            } catch(e) {
+                return null;
+            }
+        }
+        
+        // 加载最高分
+        function loadHighScore() {
+            let highScore = getHighScore();
+            if (highScore) {
+                document.getElementById('highScoreDisplay').textContent = highScore;
+            }
+        }
+        
+        // 生成障碍物 - 完全随机，最小间隔保证
+        function spawnObstacle() {
+            let currentTime = gameTime * 1000;
+            
+            // 检查最小间隔（严格执行）
+            if (currentTime - lastObstacleTime < MIN_OBSTACLE_INTERVAL) {
+                return;
+            }
+            
+            // 如果鹅在屏幕上，确保障碍生成位置不会直接与鹅重叠
+            if (goose.x > 0 && goose.x < CANVAS_WIDTH) {
+                let obstacleX = CANVAS_WIDTH;
+                if (Math.abs(obstacleX - goose.x) < 150) {
+                    return;
+                }
+            }
+            
+            // 完全随机化障碍物类型，不检查上一个类型
+            let type = Math.random();
+            let obstacle;
+            
+            if (type < 0.35) {
+                obstacle = {
+                    x: CANVAS_WIDTH,
+                    y: CANVAS_HEIGHT - GROUND_HEIGHT - 35,
+                    width: 45,
+                    height: 35,
+                    type: 'rock',
+                    requiredAction: 'jump',
+                    playerActioned: false,
+                    rewarded: false,
+                    color: '#696969',
+                    hitGoose: false,
+                    slowedGoose: false
+                };
+            } else if (type < 0.55) {
+                obstacle = {
+                    x: CANVAS_WIDTH,
+                    y: CANVAS_HEIGHT - GROUND_HEIGHT - 15,
+                    width: 70,
+                    height: 15,
+                    type: 'water',
+                    requiredAction: 'jump',
+                    playerActioned: false,
+                    rewarded: false,
+                    color: '#4169E1',
+                    hitGoose: false,
+                    slowedGoose: false
+                };
+            } else if (type < 0.85) {
+                obstacle = {
+                    x: CANVAS_WIDTH,
+                    y: CANVAS_HEIGHT - GROUND_HEIGHT - 50,
+                    width: 60,
+                    height: 50,
+                    type: 'branch',
+                    requiredAction: 'slide',
+                    playerActioned: false,
+                    rewarded: false,
+                    color: '#8B4513',
+                    hitGoose: false,
+                    slowedGoose: false
+                };
+            } else {
+                obstacle = {
+                    x: CANVAS_WIDTH,
+                    y: CANVAS_HEIGHT - GROUND_HEIGHT - 55,
+                    width: 35,
+                    height: 55,
+                    type: 'fence',
+                    requiredAction: 'jump',
+                    playerActioned: false,
+                    rewarded: false,
+                    color: '#A0522D',
+                    hitGoose: false,
+                    slowedGoose: false
+                };
+            }
+            
+            // 随机化障碍物大小（±20%变化）
+            let sizeVariation = 0.8 + Math.random() * 0.4; // 0.8 到 1.2
+            obstacle.width = Math.floor(obstacle.width * sizeVariation);
+            obstacle.height = Math.floor(obstacle.height * sizeVariation);
+            obstacle.y = CANVAS_HEIGHT - GROUND_HEIGHT - obstacle.height;
+            
+            // 随机化生成位置（在CANVAS_WIDTH基础上随机偏移最多100px）
+            obstacle.x = CANVAS_WIDTH + Math.floor(Math.random() * 100);
+            
+            obstacles.push(obstacle);
+            lastObstacleTime = currentTime;
+            
+            // 生成粒子效果
+            for (let i = 0; i < 3; i++) {
+                particles.push({
+                    x: obstacle.x + obstacle.width / 2,
+                    y: obstacle.y + obstacle.height / 2,
+                    vx: (Math.random() - 0.5) * 3,
+                    vy: (Math.random() - 0.5) * 3,
+                    life: 8,
+                    color: obstacle.color
+                });
+            }
+        }
+        
+        // 更新游戏
+        function update(deltaTime) {
+            if (!gameRunning) return;
+            
+            let timeScale = deltaTime / FRAME_TIME;
+            
+            gameTime += deltaTime / 1000;
+            survivalTime += deltaTime;
+            
+            // 基于时间的难度提升（每12秒提升一次）
+            let newLevel = Math.floor(gameTime / 12) + 1;
+            if (newLevel > level) {
+                level = newLevel;
+                gameSpeed = Math.min(gameSpeed + 0.3, maxSpeed);
+            }
+            
+            // 分数增长 - 使用deltaTime避免帧率依赖
+            score += deltaTime / 1000 * 60; // 约60分/秒
+            // 距离计算 - 使用deltaTime保持一致性
+            distance += gameSpeed * deltaTime / 1000 * 60 * 0.15; // 米/秒
+            
+            updatePlayer(deltaTime, timeScale);
+            updateGoose(deltaTime, timeScale);
+            updateObstacles(timeScale);
+            spawnObstacle();
+            updateBackground(timeScale);
+            updateParticles(timeScale);
+            checkAchievements();
+            
+            // 更新UI（取整显示）
+            document.getElementById('score').textContent = Math.floor(score);
+            document.getElementById('distance').textContent = Math.floor(distance);
+            document.getElementById('speed').textContent = gameSpeed.toFixed(1);
+            
+            // 更新距鹅距离显示
+            let gooseDist = Math.max(0, player.x - goose.x);
+            document.getElementById('gooseDistance').textContent = Math.floor(gooseDist) + 'px';
+        }
+        
+        // 更新玩家
+        function updatePlayer(deltaTime, timeScale) {
+            // 更新滑行冷却
+            if (player.slideCooldown > 0) {
+                player.slideCooldown -= deltaTime;
+            }
+            
+            // 跳跃物理
+            if (player.isJumping) {
+                player.velocityY += GRAVITY * timeScale;
+                player.y += player.velocityY * timeScale;
+                
+                let groundY = CANVAS_HEIGHT - GROUND_HEIGHT - player.height;
+                if (player.y >= groundY) {
+                    player.y = groundY;
+                    player.velocityY = 0;
+                    player.isJumping = false;
+                    player.currentHeight = player.height;
+                    createJumpParticles();
+                }
+            }
+            
+            // 滑行逻辑 - 平滑过渡，保持脚底位置
+            if (player.isSliding) {
+                player.slideTimer -= timeScale;
+                
+                // 平滑过渡到滑行高度（改变高度，不改变底部位置）
+                if (player.slideProgress < 1) {
+                    player.slideProgress += 0.15 * timeScale;
+                    player.slideProgress = Math.min(player.slideProgress, 1);
+                    let targetHeight = player.height * 0.6;
+                    player.currentHeight = player.height - (player.height - targetHeight) * easeOutQuad(player.slideProgress);
+                    // 保持脚底位置不变，调整y坐标
+                    player.y = player.normalY + (player.height - player.currentHeight);
+                }
+                
+                if (player.slideTimer <= 0) {
+                    endSlide();
+                }
+            } else if (player.currentHeight < player.height) {
+                // 平滑恢复站立 - 保持脚底位置不变
+                let progress = (player.height - player.currentHeight) / (player.height * 0.4);
+                progress -= 0.15 * timeScale;
+                progress = Math.max(progress, 0);
+                player.currentHeight = player.height * 0.6 + (player.height * 0.4) * (1 - progress);
+                // 保持脚底位置不变，调整y坐标
+                player.y = player.normalY + (player.height - player.currentHeight);
+            }
+            
+            player.animationFrame += 0.2 * timeScale;
+        }
+        
+        // 缓动函数
+        function easeOutQuad(t) {
+            return t * (2 - t);
+        }
+        
+        // 更新鹅 - 使用deltaTime处理延迟
+        function updateGoose(deltaTime, timeScale) {
+            // 开始延迟（使用毫秒）
+            if (goose.startDelay > 0) {
+                goose.startDelay -= deltaTime;
+                if (goose.x < 50) {
+                    goose.x += 1.5 * timeScale;
+                }
+                return;
+            }
+            
+            let distanceToPlayer = player.x - goose.x;
+            
+            // 鹅速度平衡：距离越近越快，但有上限
+            goose.angerLevel = Math.min(1, Math.max(0, (250 - distanceToPlayer) / 250));
+            let targetSpeed = goose.baseSpeed + goose.angerLevel * (goose.maxSpeed - goose.baseSpeed);
+            
+            // 随时间缓慢加速（60秒内增加0.5）
+            let timeBonus = Math.min(gameTime / 60, 1) * 0.3;
+            targetSpeed += timeBonus;
+            
+            // 完美通过奖励：拉开距离
+            if (perfectPassCount > 0) {
+                targetSpeed *= (1 - perfectPassCount * 0.08);
+                perfectPassCount = Math.max(0, perfectPassCount - 0.08);
+            }
+            
+            goose.speed += (targetSpeed - goose.speed) * 0.05 * timeScale;
+            
+            // 鹅追逐玩家（预警和攻击时停止追击）
+            if (!goose.isPreparingAttack && !goose.isAttacking) {
+                goose.x += goose.speed * timeScale;
+            }
+            
+            // 冲刺啄击：快速向前冲
+            if (goose.isAttacking && goose.attackCooldown > 20) {
+                goose.x += 12 * timeScale; // 快速冲刺
+            }
+            
+            // 鹅避障逻辑 - 处理所有类型障碍物
+            if (!goose.isJumping) {
+                let gooseBottom = goose.y + goose.height;
+                for (let obs of obstacles) {
+                    if (obs.x > goose.x && obs.x < goose.x + 150) {
+                        // 需要跳跃的障碍物：石头、栅栏、树枝（树枝在高处，也需要跳）
+                        if ((obs.type === 'rock' || obs.type === 'fence') && obs.y < CANVAS_HEIGHT - GROUND_HEIGHT - 30 && !obs.hitGoose) {
+                            goose.isJumping = true;
+                            goose.jumpVelocityY = -13;
+                            goose.jumpY = goose.y;
+                            obs.hitGoose = true; // 标记已处理
+                            break;
+                        }
+                        // 树枝：如果鹅头部会碰到，需要跳跃
+                        if (obs.type === 'branch' && !obs.hitGoose) {
+                            let branchBottom = obs.y + obs.height;
+                            if (goose.y < branchBottom) {
+                                goose.isJumping = true;
+                                goose.jumpVelocityY = -12;
+                                goose.jumpY = goose.y;
+                                obs.hitGoose = true; // 标记已处理
+                                break;
+                            }
+                        }
+                        // 水坑减慢鹅速度（只减速一次）
+                        if (obs.type === 'water' && !obs.slowedGoose) {
+                            goose.speed *= 0.9;
+                            obs.slowedGoose = true;
+                        }
+                    }
+                }
+            }
+            
+            // 鹅跳跃物理
+            if (goose.isJumping) {
+                goose.jumpVelocityY += GRAVITY * timeScale;
+                goose.jumpY += goose.jumpVelocityY * timeScale;
+                
+                let groundY = CANVAS_HEIGHT - GROUND_HEIGHT - goose.height;
+                if (goose.jumpY >= groundY) {
+                    goose.jumpY = groundY;
+                    goose.jumpVelocityY = 0;
+                    goose.isJumping = false;
+                    goose.y = goose.jumpY; // 同步位置
+                }
+            }
+            
+            if (goose.attackCooldown > 0) {
+                goose.attackCooldown -= deltaTime;
+            }
+            
+            // 攻击预警：距离180时开始2秒倒计时
+            if (distanceToPlayer < 180 && distanceToPlayer > 0 && goose.attackCooldown <= 0 && !goose.isAttacking && !goose.isPreparingAttack) {
+                goose.isPreparingAttack = true;
+                goose.attackWarningTime = 2000; // 2秒倒计时（毫秒）
+                goose.lastAttackWarningStart = gameTime * 1000;
+                // 根据玩家当前状态生成攻击类型，确保有解
+                // 如果玩家正在跳跃 → 生成低攻击（需要跳，滑行不能躲）
+                // 如果玩家正在滑行 → 生成高攻击（需要滑，跳跃不能躲）
+                // 如果玩家站立 → 随机
+                if (player.isJumping) {
+                    goose.attackType = "low"; // 低攻击需要跳
+                } else if (player.isSliding) {
+                    goose.attackType = "high"; // 高攻击需要滑
+                } else {
+                    goose.attackType = Math.random() < 0.5 ? "high" : "low";
+                }
+            }
+            
+            // 更新攻击预警倒计时
+            if (goose.isPreparingAttack && goose.attackWarningTime > 0) {
+                goose.attackWarningTime -= deltaTime;
+                
+                // 倒计时结束，开始冲刺啄击
+                if (goose.attackWarningTime <= 0) {
+                    goose.isPreparingAttack = false;
+                    goose.isAttacking = true;
+                    goose.attackCooldown = 250; // 攻击持续时间约0.25秒（毫秒）
+                }
+            }
+            
+            // 攻击结束
+            if (goose.isAttacking && goose.attackCooldown <= 0) {
+                goose.isAttacking = false;
+                goose.attackCooldown = 1500; // 攻击冷却时间1.5秒（毫秒）
+                // 攻击结束后鹅继续向前跑，超过玩家
+            }
+            
+            // 检测鹅是否离开屏幕右侧
+            if (goose.x > CANVAS_WIDTH + 50) {
+                // 重置鹅的位置到玩家身后，保持愤怒等级和速度
+                goose.x = -150;
+                goose.y = CANVAS_HEIGHT - GROUND_HEIGHT - 50;
+                goose.jumpY = CANVAS_HEIGHT - GROUND_HEIGHT - 50;
+                goose.isJumping = false;
+                // 保持当前愤怒等级和速度，让它继续追击
+            }
+        
+        goose.animationFrame += 0.15 * timeScale;
+    }
+        
+        // 更新障碍物
+        function updateObstacles(timeScale) {
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i];
+                obs.x -= gameSpeed * timeScale;
+                
+                if (obs.x + obs.width < 0) {
+                    // 完美通过奖励：只有当执行的动作匹配需要的动作时才奖励
+                    if (obs.x + obs.width < -50 && obs.playerActioned && !obs.rewarded) {
+                        if (obs.playerActioned === obs.requiredAction) {
+                            perfectPassCount = Math.min(5, perfectPassCount + 1);
+                        }
+                        obs.rewarded = true;
+                    }
+                    obstacles.splice(i, 1);
+                    continue;
+                }
+                
+                // 精确碰撞检测
+                if (checkObstacleCollision(obs)) {
+                    gameOver();
+                    return;
+                }
+                
+                // 鹅与障碍物碰撞
+                if (goose.startDelay <= 0) {
+                    let gooseRect = {
+                        x: goose.x,
+                        y: goose.isJumping ? goose.jumpY : goose.y,
+                        width: goose.width,
+                        height: goose.height
+                    };
+                    
+                    if (checkSimpleCollision(gooseRect, obs)) {
+                        goose.speed *= 0.9;
+                    }
+                }
+            }
+            
+            // 检查鹅是否追上玩家
+            if (goose.startDelay <= 0) {
+                let gooseDrawY = goose.isJumping ? goose.jumpY : goose.y;
+                let playerRect = {
+                    x: player.x,
+                    y: player.y,
+                    width: player.width,
+                    height: player.currentHeight
+                };
+                
+                // 攻击时：只判定嘴巴啄击区域（固定攻击类型）
+                if (goose.isAttacking && goose.lastAttackWarningStart > 0) {
+                    // 根据攻击类型设置嘴巴位置
+                    let beakY;
+                    if (goose.attackType === "high") {
+                        // 高攻击：啄头，需要滑行躲避
+                        beakY = gooseDrawY + 5;
+                    } else {
+                        // 低攻击：啄脚，需要跳跃躲避
+                        beakY = gooseDrawY + 45;
+                    }
+                    
+                    let beakRect = {
+                        x: goose.x + goose.width,
+                        y: beakY,
+                        width: 20,
+                        height: 15
+                    };
+                    if (checkSimpleCollision(playerRect, beakRect)) {
+                        gameOver();
+                    }
+                } else {
+                    // 非攻击时：只判定身体前半部分（给玩家更多躲避空间）
+                    let gooseRect = {
+                        x: goose.x + 20,
+                        y: gooseDrawY,
+                        width: goose.width - 20,
+                        height: goose.height
+                    };
+                    if (checkSimpleCollision(playerRect, gooseRect)) {
+                        gameOver();
+                    }
+                }
+            }
+        }
+        
+        // 精确障碍物碰撞检测 - 根据障碍物类型检查高度
+        function checkObstacleCollision(obs) {
+            // 获取玩家实际碰撞箱
+            let playerBottom = player.y + player.currentHeight;
+            let playerTop = player.y;
+            
+            // 检查水平碰撞
+            if (player.x + player.width <= obs.x || player.x >= obs.x + obs.width) {
+                return false;
+            }
+            
+            // 根据障碍物类型进行精确检测
+            if (obs.type === 'water') {
+                // 水坑：玩家底部必须高于水坑顶部才能通过（脚不能插进水里）
+                // 调整阈值：只有脚超过水坑的70%才判定碰撞
+                return playerBottom > obs.y + obs.height * 0.7;
+            } else if (obs.type === 'branch') {
+                // 树枝：玩家站立时头部会撞到，滑行时能通过
+                // 树枝底部 = obs.y + obs.height
+                // 玩家头部 = playerTop
+                // 只有当玩家头部低于树枝底部时才会碰撞
+                return playerTop < obs.y + obs.height && playerBottom > obs.y;
+            } else {
+                // 石头/栅栏：玩家底部进入障碍物区域就碰撞
+                // 使用完整的矩形碰撞
+                return playerBottom > obs.y && playerTop < obs.y + obs.height;
+            }
+        }
+        
+        // 简单碰撞检测
+        function checkSimpleCollision(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+        
+        // 更新背景
+        function updateBackground(timeScale) {
+            groundOffset += gameSpeed * timeScale;
+            
+            clouds.forEach(cloud => {
+                cloud.x -= cloud.speed * timeScale;
+                if (cloud.x + cloud.size < 0) {
+                    cloud.x = CANVAS_WIDTH + cloud.size;
+                }
+            });
+            
+            trees.forEach(tree => {
+                tree.x -= gameSpeed * 0.5 * timeScale;
+                if (tree.x + tree.size < 0) {
+                    tree.x = CANVAS_WIDTH + tree.size + Math.random() * 50;
+                }
+            });
+        }
+        
+        // 更新粒子
+        function updateParticles(timeScale) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx * timeScale;
+                p.y += p.vy * timeScale;
+                p.vy += 0.2 * timeScale;
+                p.life -= timeScale;
+                
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+        
+        // 检查成就
+        function checkAchievements() {
+            if (!achievements.badge1 && survivalTime >= 5000) {
+                achievements.badge1 = true;
+                document.getElementById('badge1').style.display = 'inline-block';
+            }
+            
+            if (!achievements.badge2 && survivalTime >= 10000) {
+                achievements.badge2 = true;
+                document.getElementById('badge2').style.display = 'inline-block';
+            }
+            
+            if (!achievements.badge3 && score >= 100) {
+                achievements.badge3 = true;
+                document.getElementById('badge3').style.display = 'inline-block';
+            }
+            
+            // 降低成就门槛
+            if (!achievements.badge4 && distance >= 300) {
+                achievements.badge4 = true;
+                document.getElementById('badge4').style.display = 'inline-block';
+            }
+            
+            if (!achievements.badge5 && distance >= 600) {
+                achievements.badge5 = true;
+                document.getElementById('badge5').style.display = 'inline-block';
+            }
+        }
+        
+        // 绘制游戏
+        function draw() {
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            
+            let skyGradient = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT - GROUND_HEIGHT);
+            skyGradient.addColorStop(0, '#87CEEB');
+            skyGradient.addColorStop(1, '#E0F6FF');
+            ctx.fillStyle = skyGradient;
+            ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT - GROUND_HEIGHT);
+            
+            drawClouds();
+            drawTrees();
+            drawGround();
+            drawObstacles();
+            drawPlayer();
+            drawGoose();
+            drawParticles();
+            
+            if ((goose.isAttacking || goose.isPreparingAttack) && goose.startDelay <= 0) {
+                drawGooseAttackWarning();
+            }
+        }
+        
+        // 绘制云朵
+        function drawClouds() {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            clouds.forEach(cloud => {
+                ctx.beginPath();
+                ctx.arc(cloud.x, cloud.y, cloud.size, 0, Math.PI * 2);
+                ctx.arc(cloud.x + cloud.size * 0.5, cloud.y - cloud.size * 0.2, cloud.size * 0.7, 0, Math.PI * 2);
+                ctx.arc(cloud.x + cloud.size, cloud.y, cloud.size * 0.8, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+        
+        // 绘制树木
+        function drawTrees() {
+            trees.forEach(tree => {
+                ctx.fillStyle = '#8B4513';
+                ctx.fillRect(tree.x + tree.size * 0.35, tree.y + tree.size * 0.6, tree.size * 0.3, tree.size * 0.4);
+                
+                ctx.fillStyle = '#228B22';
+                ctx.beginPath();
+                ctx.arc(tree.x + tree.size * 0.5, tree.y + tree.size * 0.4, tree.size * 0.5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+        
+        // 绘制地面
+        function drawGround() {
+            let groundY = CANVAS_HEIGHT - GROUND_HEIGHT;
+            
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(0, groundY, CANVAS_WIDTH, GROUND_HEIGHT);
+            
+            ctx.fillStyle = '#228B22';
+            ctx.fillRect(0, groundY, CANVAS_WIDTH, 15);
+            
+            ctx.fillStyle = '#1a6b1a';
+            let grassOffset = Math.floor(groundOffset) % 20;
+            for (let i = -grassOffset; i < CANVAS_WIDTH + 20; i += 20) {
+                ctx.fillRect(i, groundY, 2, 15);
+            }
+        }
+        
+        // 绘制障碍物
+        function drawObstacles() {
+            obstacles.forEach(obs => {
+                if (obs.type === 'rock') {
+                    ctx.fillStyle = obs.color;
+                    ctx.beginPath();
+                    ctx.ellipse(obs.x + obs.width / 2, obs.y + obs.height / 2, 
+                               obs.width / 2, obs.height / 2, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                    ctx.beginPath();
+                    ctx.ellipse(obs.x + obs.width * 0.3, obs.y + obs.height * 0.3, 
+                               obs.width * 0.15, obs.height * 0.15, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (obs.type === 'water') {
+                    ctx.fillStyle = obs.color;
+                    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                    
+                    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(obs.x + 10, obs.y + obs.height / 2);
+                    ctx.lineTo(obs.x + obs.width - 10, obs.y + obs.height / 2);
+                    ctx.stroke();
+                    
+                    ctx.fillStyle = 'white';
+                    ctx.font = 'bold 20px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('↑', obs.x + obs.width / 2, obs.y - 5);
+                } else if (obs.type === 'branch') {
+                    ctx.fillStyle = obs.color;
+                    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                    
+                    ctx.strokeStyle = '#5D3A1A';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(obs.x, obs.y + obs.height / 2);
+                    ctx.lineTo(obs.x + obs.width, obs.y + obs.height / 2);
+                    ctx.stroke();
+                    
+                    ctx.fillStyle = 'white';
+                    ctx.font = 'bold 20px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('↓', obs.x + obs.width / 2, obs.y - 5);
+                } else if (obs.type === 'fence') {
+                    ctx.fillStyle = obs.color;
+                    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                    
+                    ctx.strokeStyle = '#6B3E26';
+                    ctx.lineWidth = 1;
+                    for (let i = 0; i < 3; i++) {
+                        ctx.beginPath();
+                        ctx.moveTo(obs.x, obs.y + obs.height * (i + 1) / 4);
+                        ctx.lineTo(obs.x + obs.width, obs.y + obs.height * (i + 1) / 4);
+                        ctx.stroke();
+                    }
+                }
+            });
+        }
+        
+        // 绘制玩家
+        function drawPlayer() {
+            let drawHeight = player.currentHeight;
+            let drawY = player.y;
+            
+            ctx.fillStyle = '#FFD700';
+            ctx.fillRect(player.x, drawY, player.width, drawHeight);
+            
+            ctx.fillStyle = 'black';
+            ctx.beginPath();
+            ctx.arc(player.x + player.width * 0.7, drawY + drawHeight * 0.2, 4, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = 'black';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            if (player.isJumping) {
+                ctx.arc(player.x + player.width * 0.6, drawY + drawHeight * 0.35, 5, 0, Math.PI);
+            } else {
+                ctx.arc(player.x + player.width * 0.6, drawY + drawHeight * 0.3, 4, 0, Math.PI);
+            }
+            ctx.stroke();
+            
+            if (!player.isJumping && player.currentHeight >= player.height) {
+                let legOffset = Math.sin(player.animationFrame) * 5;
+                ctx.fillStyle = '#FFD700';
+                ctx.fillRect(player.x + 5, drawY + drawHeight, 8, 10 + legOffset);
+                ctx.fillRect(player.x + player.width - 13, drawY + drawHeight, 8, 10 - legOffset);
+            }
+        }
+        
+        // 绘制鹅
+        function drawGoose() {
+            let drawY = goose.isJumping ? goose.jumpY : goose.y;
+            
+            if (goose.isAttacking) {
+                ctx.fillStyle = 'rgba(255, 0, 0, 0.2)';
+                ctx.beginPath();
+                ctx.arc(goose.x + goose.width / 2, drawY + goose.height / 2, 
+                       goose.width * 0.8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            ctx.fillStyle = goose.isAttacking ? '#DC143C' : '#FFFFFF';
+            ctx.beginPath();
+            ctx.ellipse(goose.x + goose.width / 2, drawY + goose.height / 2, 
+                       goose.width / 2, goose.height / 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            let wingOffset = Math.sin(goose.animationFrame) * 10;
+            ctx.fillStyle = goose.isAttacking ? '#B22222' : '#E0E0E0';
+            ctx.beginPath();
+            ctx.ellipse(goose.x + goose.width * 0.3, drawY + goose.height * 0.4 + wingOffset, 
+                       15, 25, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = goose.isAttacking ? '#DC143C' : '#FFFFFF';
+            ctx.beginPath();
+            ctx.moveTo(goose.x + goose.width * 0.7, drawY + goose.height * 0.3);
+            ctx.quadraticCurveTo(goose.x + goose.width * 0.9, drawY - 10, 
+                                goose.x + goose.width + 10, drawY + 5);
+            ctx.quadraticCurveTo(goose.x + goose.width * 0.9, drawY + 5, 
+                                goose.x + goose.width * 0.7, drawY + goose.height * 0.4);
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.arc(goose.x + goose.width + 10, drawY + 5, 12, 0, Math.PI * 2);
+            ctx.fill();
+            
+            let beakLength = goose.isAttacking ? 25 : 15;
+            ctx.fillStyle = '#FFA500';
+            ctx.beginPath();
+            ctx.moveTo(goose.x + goose.width + 20, drawY + 5);
+            ctx.lineTo(goose.x + goose.width + 20 + beakLength, drawY + 8);
+            ctx.lineTo(goose.x + goose.width + 20, drawY + 11);
+            ctx.fill();
+            
+            ctx.fillStyle = 'black';
+            ctx.beginPath();
+            ctx.arc(goose.x + goose.width + 15, drawY + 2, 3, 0, Math.PI * 2);
+            ctx.fill();
+            
+            if (goose.isAttacking || goose.angerLevel > 0.5) {
+                ctx.strokeStyle = 'black';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(goose.x + goose.width + 12, drawY - 2);
+                ctx.lineTo(goose.x + goose.width + 18, drawY + 1);
+                ctx.stroke();
+            }
+            
+            let legOffset = Math.sin(goose.animationFrame * 2) * 5;
+            ctx.fillStyle = '#FFA500';
+            ctx.fillRect(goose.x + goose.width * 0.3, drawY + goose.height, 5, 10 + legOffset);
+            ctx.fillRect(goose.x + goose.width * 0.5, drawY + goose.height, 5, 10 - legOffset);
+        }
+        
+        // 绘制鹅攻击警告
+        function drawGooseAttackWarning() {
+            let gooseDrawY = goose.isJumping ? goose.jumpY : goose.y;
+            
+            // 预警阶段显示实际危险区域
+            if (goose.isPreparingAttack) {
+                // 根据攻击类型显示危险区域
+                let dangerY, dangerHeight;
+                if (goose.attackType === "high") {
+                    // 高攻击：危险区域在鹅的头部
+                    dangerY = gooseDrawY + 5;
+                    dangerHeight = 15;
+                } else {
+                    // 低攻击：危险区域在鹅的脚部
+                    dangerY = gooseDrawY + 45;
+                    dangerHeight = 15;
+                }
+                
+                // 绘制危险区域（红色虚线框）
+                ctx.strokeStyle = 'rgba(255, 0, 0, 0.8)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.strokeRect(goose.x + goose.width, dangerY, 20, dangerHeight);
+                ctx.setLineDash([]);
+                
+                // 填充危险区域
+                ctx.fillStyle = 'rgba(255, 0, 0, 0.3)';
+                ctx.fillRect(goose.x + goose.width, dangerY, 20, dangerHeight);
+                
+                // 绘制危险符号
+                ctx.fillStyle = '#FF0000';
+                ctx.font = 'bold 14px Arial';
+                ctx.textAlign = 'center';
+                let dangerText = goose.attackType === "high" ? '▼ ▼ ▼' : '▲ ▲ ▲';
+                ctx.fillText(dangerText, goose.x + goose.width + 10, dangerY + (goose.attackType === "high" ? -5 : dangerHeight + 15));
+            }
+            
+            ctx.strokeStyle = goose.isAttacking ? 'rgba(255, 0, 0, 0.8)' : 'rgba(255, 165, 0, 0.6)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(goose.x + goose.width, gooseDrawY + goose.height / 2);
+            ctx.lineTo(player.x, player.y + player.height / 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            ctx.fillStyle = goose.isAttacking ? 'red' : '#FFA500';
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            
+            // 显示攻击类型提示
+            let warningText;
+            if (goose.isAttacking) {
+                warningText = '⚠ 啄击！';
+            } else if (goose.isPreparingAttack) {
+                if (goose.attackType === "high") {
+                    warningText = '⚠ ↑ 高攻击！按 ↓ 滑行躲避';
+                } else {
+                    warningText = '⚠ ↓ 低攻击！按 ↑ 跳跃躲避';
+                }
+            } else {
+                warningText = '⚠ 准备攻击！';
+            }
+            
+            ctx.fillText(warningText, (goose.x + goose.width + player.x) / 2, 
+                        Math.min(gooseDrawY, player.y) - 65);
+            
+            // 显示倒计时数字
+            if (goose.isPreparingAttack && goose.attackWarningTime > 0) {
+                let countdown = Math.ceil(goose.attackWarningTime / 1000); // 显示秒为单位
+                ctx.fillStyle = '#FF4500';
+                ctx.font = 'bold 48px Arial';
+                ctx.shadowColor = 'black';
+                ctx.shadowBlur = 10;
+                ctx.fillText(countdown.toString(), (goose.x + goose.width + player.x) / 2, 
+                            Math.min(gooseDrawY, player.y) - 85);
+                ctx.shadowBlur = 0;
+            }
+            
+            // 攻击时的提示
+            if (goose.isAttacking) {
+                ctx.fillStyle = '#FF0000';
+                ctx.font = 'bold 20px Arial';
+                ctx.fillText('快躲避！', (goose.x + goose.width + player.x) / 2, 
+                            Math.min(gooseDrawY, player.y) - 30);
+            }
+        }
+        
+        // 绘制粒子
+        function drawParticles() {
+            particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life / 15;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+        }
+        
+        // 游戏循环
+        function gameLoop(currentTime) {
+            let deltaTime = currentTime - lastFrameTime;
+            lastFrameTime = currentTime;
+            
+            // 检测长时间暂停（超过1秒），避免刷分
+            if (deltaTime > 1000) {
+                deltaTime = FRAME_TIME;
+            }
+            
+            deltaTime = Math.min(deltaTime, FRAME_TIME * 3);
+            
+            update(deltaTime);
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // 初始化游戏
+        init();
+    </script>
+</body>
+</html>
